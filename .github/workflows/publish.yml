@@ -1,0 +1,81 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run publish in dry-run mode without uploading'
+        type: boolean
+        default: false
+      dist_tag:
+        description: 'npm dist-tag (e.g. latest, next, beta)'
+        type: string
+        default: 'latest'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Build, test & publish @onehardnex/oxe-cli
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      - name: Verify git tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          echo "Tag version    : $TAG_VERSION"
+          echo "Package version: $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Git tag v$TAG_VERSION does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Clean & Build (+ postbuild verification)
+        run: npm run clean && npm run build
+
+      - name: Run full test suite
+        run: npm test
+
+      - name: Preview package tarball
+        run: npm pack --dry-run
+
+      - name: Publish to npmjs.com (dry-run)
+        if: ${{ inputs.dry_run == true }}
+        run: npm publish --dry-run --ignore-scripts --tag "${{ inputs.dist_tag || 'latest' }}"
+
+      - name: Publish to npmjs.com with provenance
+        if: ${{ inputs.dry_run != true }}
+        env:
+          # Works with npm Trusted Publishing (OIDC) when NPM_TOKEN is unset,
+          # or with a Granular Access Token stored in repository secrets.NPM_TOKEN.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          DIST_TAG="${{ inputs.dist_tag || 'latest' }}"
+          if [[ "$GITHUB_REF_NAME" == *-* && "${{ github.event_name }}" == "push" ]]; then
+            DIST_TAG="next"
+          fi
+          npm publish --provenance --access public --ignore-scripts --tag "$DIST_TAG"
