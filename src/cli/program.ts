@@ -33,6 +33,7 @@ import type { TuiLaunchContext } from '../tui/types.js';
 import {
   hasFlag,
   runAdaptersCommand,
+  runCommandsCommand,
   runConfigCommand,
   runInitCommand,
   runRuntimeCommand,
@@ -121,6 +122,12 @@ export function createProgram(): Command {
     .option('--json', 'Output configuration as JSON');
 
   program
+    .command('commands')
+    .description('List all command layers with resolution priority and name conflicts')
+    .option('--json', 'Output command layers & conflicts as JSON')
+    .option('--conflicts', 'Show only command name conflicts');
+
+  program
     .command('native <executable> [args...]')
     .description('Execute a native runtime command directly without adapter translation');
 
@@ -131,6 +138,16 @@ export function createProgram(): Command {
   program.addHelpText(
     'after',
     [
+      '',
+      'Command resolution priority (highest → lowest):',
+      '  0. Native passthrough   oxe native <exe> [args...]  (bypasses everything)',
+      '  1. Internal OXE         init, runtime, adapters, config, commands, help, version',
+      '  2. Project custom       oxe.config.json -> commands (overrides git & builtin)',
+      '  3. Built-in Git         add, commit, push, status, git, ... (26 cmds, no config needed)',
+      '  4. Adapter builtin      runtime adapter mappings (node, composer, rust, go, python)',
+      '  5. Adapter default      fallback to runtime binary',
+      '  Escape: oxe -- <cmd> skips internal + git (e.g. oxe -- add express → npm add express)',
+      '  Inspect: oxe commands [--json] [--conflicts] · oxe config --validate (shows conflicts)',
       '',
       'Built-in Git Commands (work in any repo, no oxe.config.json needed):',
       '  status (gst)                  Short git status (default: git status -sb)',
@@ -386,6 +403,8 @@ export async function runCli(
           return await runAdaptersCommand(ctx);
         case 'config':
           return runConfigCommand(ctx);
+        case 'commands':
+          return runCommandsCommand(ctx);
         default:
           return renderHelp(undefined, streams.stdout);
       }

@@ -9,8 +9,8 @@
 - **Package:** [`@onehardnex/oxe-cli`](https://www.npmjs.com/package/@onehardnex/oxe-cli)
 - **Organization:** OneHardNex
 - **Repository:** `OneHardNex/oxe-cli`
-- **Version:** `1.4.1`
-- **Status:** Phases 1–4 Complete (Core Foundation, Runtime Adapters, Configuration & Detection, Built-in Git, Interactive TUI)
+- **Version:** `1.5.0`
+- **Status:** Integrated Terminal (multi-tab interactive shell), Command Priority & Conflict Inspector, structured Log Inspector
 
 OXE CLI is a modular terminal command translation engine, universal built-in Git companion, and interactive React + Ink TUI that unifies development commands across Node.js, PHP/Composer (+ Laravel Artisan), Rust (Cargo), Go, and Python (`pip`, `uv`, `poetry`) without sacrificing native runtime flexibility.
 
@@ -84,10 +84,65 @@ Key architectural invariants:
 | `go` | `golang` | `go` | `go.mod`, `go.sum`, `go.work` | `oxe test` → `go test ./...` · `oxe test ./src/...` → `go test ./src/...` · `oxe run` → `go run .` |
 | `python` | `py` | `pip`, `uv`, `poetry`, `pytest` | `pyproject.toml`, `requirements.txt`, `uv.lock`, `poetry.lock` | `oxe install` → `pip install -r requirements.txt` · `oxe test` → `pytest` (or `uv`/`poetry` equivalents) |
 
-Hybrid translation resolution priority:
-**`Project Mapping (oxe.config.json)` → `Built-in Git (when not escaped with --)` → `Built-in Adapter Mapping` → `Adapter Default`**
+### Command Resolution Priority (highest → lowest)
+
+1. **Explicit native:** `oxe native <exe> [args...]` bypasses OXE translation.
+2. **Internal OXE:** `init`, `runtime`, `adapters`, `config`, `commands`, `help`, `version`.
+3. **Project custom:** `oxe.config.json -> commands` (overrides Git and adapter built-ins).
+4. **Built-in Git:** universal commands (`add`, `commit`, `status`, etc.; works without config).
+5. **Adapter built-ins:** runtime mappings such as Node `build` / `test`.
+6. **Adapter default:** unknown command forwarded to the configured native runtime.
+
+**Escape a name collision:** `oxe -- <cmd> [args...]` bypasses internal/Git layers and resolves through the adapter unless a project custom command with that name exists (project custom commands remain highest priority). Example: `oxe -- add express` runs the Node adapter's `npm add express` when `add` is not customized; `oxe git add express` invokes native Git. Use `oxe commands --conflicts` and `oxe config --validate` to inspect shadowed names.
 
 ---
+
+## Integrated Terminal & TUI (`v1.5.0`)
+
+The TUI includes a separate interactive shell terminal, independent of OXE's structured `{}` Log Inspector. Open it with `Ctrl+Shift+T`; each tab runs its own shell session, so long-running development processes can coexist.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift++` (or `Ctrl+Shift+=`) | Create a terminal tab (maximum 9) |
+| `Ctrl+Shift+1` … `Ctrl+Shift+9` | Switch to tab 1–9 |
+| `Ctrl+Shift+←` / `Ctrl+Shift+→` | Previous / next tab |
+| `Ctrl+Shift+W` | Close active tab and stop its shell |
+| `Ctrl+Shift+T` | Toggle Log Inspector / Terminal output |
+| `Esc` (Terminal focused) | Return focus to OXE command input |
+| `Ctrl+C` (Terminal focused) | Send interrupt to the shell's foreground process |
+
+Terminal tabs run the system shell (`$SHELL`, `bash`/`sh`, or `cmd.exe`) and accept programs such as `npm`, `git`, `composer`, `php`, Cargo, and other executables. OXE uses optional `node-pty` (when its native build is available) for real PTY allocation and ioctl-based resize. On Unix-like systems, `script` is the PTY fallback; if neither is available, OXE gracefully falls back to interactive piped stdio. Current `COLUMNS`/`LINES` are passed when the shell starts; resize signals are forwarded in fallback mode. Each tab retains up to 1,000 output lines and shows its running/exited/error state and PID. Processes are stopped when their tab closes or the TUI exits.
+
+The `{}` Log Inspector remains the structured, collapsible view for OXE-managed command runs; raw shell output stays in the Terminal pane. OXE commands can continue running from the command input while terminal sessions run in other tabs.
+
+## Custom Commands & Name Conflicts
+
+Define project commands under `commands` in `oxe.config.json`. These intentionally take precedence over Git and adapter mappings of the same name:
+
+```json
+{
+  "version": 1,
+  "runtime": { "adapter": "node" },
+  "commands": {
+    "deploy": {
+      "executable": "npm",
+      "args": ["run", "deploy"],
+      "forwardArgs": true,
+      "description": "Build and deploy this project",
+      "confirm": true
+    },
+    "serve-local": {
+      "executable": "php",
+      "command": "artisan",
+      "args": ["serve"],
+      "forwardArgs": true,
+      "description": "Start Laravel locally"
+    }
+  }
+}
+```
+
+Use `oxe commands` to inspect available layers, `oxe commands --conflicts` for overlaps, and `oxe config --validate` to validate the project config and report collisions. Resolve a shadowed Git name explicitly with `oxe git <subcommand>`; use `oxe -- <cmd>` to reach the adapter mapping. `oxe native <exe> ...` is the explicit untranslated native passthrough.
 
 ## Built-in Git Integration (`v1.4.0`)
 

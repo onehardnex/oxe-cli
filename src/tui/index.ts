@@ -21,6 +21,12 @@ export {
   TerminalTooSmall,
   type TerminalTooSmallProps,
 } from './components/TerminalTooSmall.js';
+export { TerminalTabBar, type TerminalTabBarProps } from './components/TerminalTabBar.js';
+export { TerminalPanel, getTerminalInnerWidth, getTerminalVisibleCapacity, type TerminalPanelProps } from './panels/TerminalPanel.js';
+export { useTerminalTabs, type UseTerminalTabsResult } from './hooks/useTerminalTabs.js';
+export { ShellSession, resolveShellExecutable, isShellAvailable, hasNodePtySupport, type ShellSessionOptions, type ShellSessionEvents } from './terminal/shell-session.js';
+export * from './terminal/types.js';
+export * from './terminal/manager.js';
 export {
   PopupModal,
   type PopupModalProps,

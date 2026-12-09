@@ -1,6 +1,8 @@
 import { redactConfigForDisplay } from '../../config/index.js';
+import { detectCommandConflicts, formatCommandConflicts } from '../../core/command-system.js';
 import { OxeError, OxeErrorCode } from '../../core/errors/index.js';
 import { OXE_CONFIG_FILENAME } from '../../core/version.js';
+import { BUILT_IN_GIT_COMMAND_DEFS } from '../../git/index.js';
 import { hasFlag, type InternalCommandContext } from './adapters.js';
 
 export function runConfigCommand(ctx: InternalCommandContext): number {
@@ -37,6 +39,19 @@ export function runConfigCommand(ctx: InternalCommandContext): number {
 
   const safeConfig = redactConfigForDisplay(ctx.config);
   const report = ctx.configManager.validateWithRegistry(ctx.config, ctx.registry);
+  const activeAdapter = ctx.registry.get(ctx.config.runtime.adapter);
+  const builtinNames = activeAdapter
+    ? Object.keys(activeAdapter.getBuiltInMappings({
+        packageManager: ctx.config.runtime.packageManager,
+        executable: ctx.config.runtime.executable,
+        ...(ctx.config.runtime.options ? { options: ctx.config.runtime.options } : {}),
+      }))
+    : [];
+  const commandConflicts = detectCommandConflicts({
+    projectCommands: Object.keys(ctx.config.commands),
+    builtinCommands: builtinNames,
+    gitCommands: BUILT_IN_GIT_COMMAND_DEFS.flatMap((d) => [d.name, ...(d.aliases ?? [])]),
+  });
 
   if (asJson) {
     ctx.stdout.write(
@@ -47,6 +62,7 @@ export function runConfigCommand(ctx: InternalCommandContext): number {
           valid: report.valid,
           errors: report.errors,
           warnings: report.warnings,
+          commandConflicts,
           config: safeConfig,
         },
         null,

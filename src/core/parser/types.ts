@@ -3,6 +3,7 @@ export const INTERNAL_COMMANDS = [
   'runtime',
   'adapters',
   'config',
+  'commands',
   'help',
   'version',
 ] as const;

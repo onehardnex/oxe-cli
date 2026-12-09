@@ -1,6 +1,6 @@
 {
   "name": "@onehardnex/oxe-cli",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "OXE CLI — Unified Terminal User Interface, Built-in Git & Modular Command Translation Engine for multi-runtime projects",
   "type": "module",
   "main": "./dist/index.js",
@@ -102,5 +102,8 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
+  },
+  "optionalDependencies": {
+    "node-pty": "^1.1.0"
   }
 }

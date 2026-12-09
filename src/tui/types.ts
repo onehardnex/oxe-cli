@@ -12,11 +12,13 @@ import type {
 } from '../detection/index.js';
 import type { Logger } from '../logger/index.js';
 
-export type TuiFocusPane = 'input' | 'log';
+export type TuiFocusPane = 'input' | 'log' | 'terminal';
 
 export type TuiScrollMode = 'block' | 'line';
 
-export type TuiPopupKind = 'help' | 'commands' | 'shortcuts' | 'git';
+export type TuiPopupKind = 'help' | 'commands' | 'shortcuts' | 'git' | 'terminal';
+
+export type { TerminalTab, TerminalTabStatus, TuiViewMode } from './terminal/types.js';
 
 export type LogBlockStatus =
   | 'ready'
@@ -102,7 +104,12 @@ export interface TuiShortcutDescriptor {
     | 'history'
     | 'complete'
     | 'exit'
-    | 'scroll';
+    | 'scroll'
+    | 'newTab'
+    | 'switchTab'
+    | 'closeTab'
+    | 'toggleView'
+    | 'cycleTab';
 }
 
 export interface TuiLaunchContext {

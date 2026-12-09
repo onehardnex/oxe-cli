@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.0] - 2026-12-08
+
+### Added
+- Integrated Terminal in the Ink TUI with up to 9 independent shell tabs and interactive stdin/stdout.
+- Shell session lifecycle management, tab close/kill, per-tab scrollback/PID/status, ioctl-based resize via optional `node-pty`, plus Unix `script` PTY / piped stdio fallbacks.
+- Keyboard shortcuts for new/switch/close/cycle terminal tabs and Log/Terminal view switching.
+- Separate raw Terminal output pane from the structured, collapsible OXE Log Inspector.
+- `oxe commands [--json] [--conflicts]` command inventory and deterministic resolution priority documentation.
+- Command collision detection/reporting in `oxe commands --conflicts` and `oxe config --validate`.
+- Custom command example and collision/escape-hatch documentation.
+
+### Changed
+- Added `commands` to internal OXE CLI command names.
+- Updated command priority: native explicit → internal → project custom → built-in Git → adapter builtin → adapter default.
+
 All notable changes to **`@onehardnex/oxe-cli`** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).

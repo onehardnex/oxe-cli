@@ -26,6 +26,3 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-
-# Other
-PUBLISH.md

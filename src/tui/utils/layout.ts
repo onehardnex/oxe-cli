@@ -48,6 +48,8 @@ export interface TuiLayoutGeometry {
   headerBoxHeight: number;
   /** Combined top area height in portrait/medium mode (matches `Information` height). */
   topRowHeight: number;
+  /** Height of the Integrated Terminal tab bar (always 1 row). */
+  tabBarHeight: number;
   /** Clean 1-row breathing gap above the left-lined Log panel (stacked mode when roomy). */
   logTopGap: number;
   /** Height of the main left-lined borderless `Log` area. */
@@ -94,6 +96,8 @@ export function computeLayoutGeometry(
 
   const versionBarHeight = 3;
   const inputBoxHeight = 3;
+  // Integrated Terminal tab bar (always 1 row, above Log/Terminal panel)
+  const tabBarHeight = 1;
   // Sleek borderless 1-row footer (OXE Detector + blank-when-idle OpenCodeLoader)
   const footerHeight = 1;
   const suggestionExtra = options.hasSuggestions ? 1 : 0;
@@ -134,6 +138,7 @@ export function computeLayoutGeometry(
       versionBarHeight,
       headerBoxHeight,
       topRowHeight: versionBarHeight + headerBoxHeight,
+      tabBarHeight,
       logTopGap: footerGap, // in landscape, reused as subtle 1-row gap above the borderless footer
       logBoxHeight,
       inputTopGap,
@@ -189,6 +194,7 @@ export function computeLayoutGeometry(
     versionBarHeight,
     headerBoxHeight,
     topRowHeight,
+    tabBarHeight,
     logTopGap,
     logBoxHeight,
     inputTopGap,

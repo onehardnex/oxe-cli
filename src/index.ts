@@ -18,6 +18,9 @@ export type {
   TuiPopupKind,
   TuiScrollMode,
   TuiShortcutDescriptor,
+  TerminalTab,
+  TerminalTabStatus,
+  TuiViewMode,
 } from './tui/types.js';
 export { createProgram, runCli, type CliDependencies, type CliStreams } from './cli/program.js';
 export type { PromptChoice, PromptDriver } from './cli/commands/index.js';

@@ -12,3 +12,17 @@ export * from './adapter/index.js';
 export * from './registry/index.js';
 export * from './translator/index.js';
 export * from './executor/index.js';
+export {
+  COMMAND_PRIORITY_TABLE,
+  RESERVED_COMMAND_NAMES,
+  detectCommandConflicts,
+  formatCommandConflicts,
+  formatCommandPriorityTable,
+  isInternalCommandName,
+  isReservedCommandName,
+  resolveCommandLayer,
+  type CommandConflict,
+  type CommandLayer,
+  type CommandPriorityEntry,
+  type CommandResolution,
+} from './command-system.js';

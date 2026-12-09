@@ -2,6 +2,7 @@ import path from 'node:path';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   runAdaptersCommand,
+  runCommandsCommand,
   runConfigCommand,
   runRuntimeCommand,
 } from '../../cli/commands/index.js';
@@ -550,6 +551,8 @@ export function useProcessRunner(
             code = await runRuntimeCommand(internalCtx);
           } else if (parsed.command === 'config') {
             code = runConfigCommand(internalCtx);
+          } else if (parsed.command === 'commands') {
+            code = await runCommandsCommand(internalCtx);
           }
 
           const output: LogOutputItem[] = [];

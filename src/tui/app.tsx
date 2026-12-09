@@ -5,6 +5,9 @@ import { FrameworkDetectorBar } from './components/FrameworkDetectorBar.js';
 import { OpenCodeLoader } from './components/OpenCodeLoader.js';
 import { PopupModal, type PopupTabOption } from './components/PopupModal.js';
 import { TerminalTooSmall } from './components/TerminalTooSmall.js';
+import { TerminalTabBar } from './components/TerminalTabBar.js';
+import { TerminalPanel } from './panels/TerminalPanel.js';
+import { useTerminalTabs } from './hooks/useTerminalTabs.js';
 import { useCommandHistory } from './hooks/useCommandHistory.js';
 import { useProcessRunner } from './hooks/useProcessRunner.js';
 import { CommandInput } from './panels/CommandInput.js';
@@ -153,6 +156,14 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
   const [manualScrollOffset, setManualScrollOffset] = useState(0);
 
   const blocksRef = useRef<readonly LogBlock[]>([]);
+  const terminal = useTerminalTabs({
+    cwd: context.cwd,
+    columns: size.columns,
+    rows: size.rows,
+    onShellExit: (tabId, code) => {
+      flashStatus(`Terminal ${tabId} selesai (exit ${code ?? 'signal'})`, 2200);
+    },
+  });
 
   const runner = useProcessRunner(context, {
     onRequestExit: handleExit,
@@ -428,6 +439,10 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
     [hasVisibleSuggestions, layoutMode, runner.pendingConfirmation, size.columns, size.rows],
   );
 
+  useEffect(() => {
+    terminal.resizeAll(size.columns, size.rows);
+  }, [size.columns, size.rows, terminal.resizeAll]);
+
   const logWidth = geom.mode === 'landscape' ? geom.rightWidth : geom.columns;
   const logInnerWidth = getLogInnerWidth(logWidth);
   const logVisibleCapacity = getLogVisibleCapacity(geom.logBoxHeight);
@@ -552,6 +567,10 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
   useInput((input, key) => {
     // Global exit: Ctrl+D
     if (key.ctrl && input === 'd') {
+      if (focusRef.current === 'terminal') {
+        terminal.writeToActive('\u0004');
+        return;
+      }
       runner.cancelActiveProcess();
       handleExit();
       return;
@@ -565,6 +584,45 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
         handleExit();
       }
       return;
+    }
+
+    // Integrated Terminal global shortcuts (Ctrl+Shift+<key>)
+    if (key.ctrl && key.shift) {
+      if (input === '+' || input === '=') {
+        const created = terminal.addTab();
+        flashStatus(created ? `Terminal ${terminal.tabs.length + 1} dibuat` : 'Maksimal 9 terminal tab', 1800);
+        terminal.setViewMode('terminal');
+        setFocusSync('terminal');
+        return;
+      }
+      if (/^[1-9]$/.test(input)) {
+        terminal.switchTab(Number(input));
+        terminal.setViewMode('terminal');
+        setFocusSync('terminal');
+        return;
+      }
+      if (input.toLowerCase() === 't') {
+        const nextMode = terminal.viewMode === 'log' ? 'terminal' : 'log';
+        terminal.toggleView();
+        if (nextMode === 'terminal') {
+          setFocusSync('terminal');
+        } else {
+          setFocusSync('input');
+        }
+        return;
+      }
+      if (input.toLowerCase() === 'w') {
+        terminal.closeTab(terminal.activeTabId);
+        return;
+      }
+      if (key.leftArrow || input === '<') {
+        terminal.cycleTab(-1);
+        return;
+      }
+      if (key.rightArrow || input === '>') {
+        terminal.cycleTab(1);
+        return;
+      }
     }
 
     // Global close popup: Ctrl+X (OpenCode-style modal & slash palette close)
@@ -670,6 +728,9 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
     if (key.ctrl && input === 'k') {
       const next: TuiFocusPane = focusRef.current === 'input' ? 'log' : 'input';
       setFocusSync(next);
+      if (next === 'input') {
+        terminal.setViewMode('log');
+      }
       if (next === 'log') {
         setShowSuggestions(false);
         setSelectedLogIndexSync((idx) =>
@@ -734,6 +795,10 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
 
     // Global interrupt / cancel active process: Ctrl+C
     if (key.ctrl && input === 'c') {
+      if (focusRef.current === 'terminal') {
+        terminal.writeToActive('\u0003');
+        return;
+      }
       const cancelled = runner.cancelActiveProcess();
       if (cancelled) {
         flashStatus('Proses dibatalkan (Ctrl+C)');
@@ -791,6 +856,41 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
         runner.resolveConfirmation(true);
       } else if (lower === 'n' || key.escape || key.return) {
         runner.resolveConfirmation(false);
+      }
+      return;
+    }
+
+    // ─── INTEGRATED TERMINAL FOCUS MODE (interactive shell stdin) ───
+    if (focusRef.current === 'terminal') {
+      if (key.escape) {
+        setFocusSync('input');
+        terminal.setViewMode('log');
+        flashStatus('Kembali ke command OXE', 1400);
+        return;
+      }
+      if (key.ctrl && input === 'c') {
+        terminal.writeToActive('\u0003');
+        return;
+      }
+      if (key.ctrl && input === 'd') {
+        terminal.writeToActive('\u0004');
+        return;
+      }
+      if (key.return) {
+        terminal.writeToActive('\n');
+        return;
+      }
+      if (key.backspace || key.delete) {
+        terminal.writeToActive('\u007f');
+        return;
+      }
+      if (key.upArrow) { terminal.writeToActive('\u001b[A'); return; }
+      if (key.downArrow) { terminal.writeToActive('\u001b[B'); return; }
+      if (key.rightArrow) { terminal.writeToActive('\u001b[C'); return; }
+      if (key.leftArrow) { terminal.writeToActive('\u001b[D'); return; }
+      if (key.tab) { terminal.writeToActive('\t'); return; }
+      if (!key.ctrl && !key.meta && input.length > 0) {
+        terminal.writeToActive(input);
       }
       return;
     }
@@ -1237,20 +1337,39 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
 
           {/* Right column: left-lined borderless Log { } -> optional Confirm -> elevated input cmd */}
           <Box flexDirection="column" width={geom.rightWidth} height={mainHeight} flexShrink={0}>
-            <LogPanel
-              rows={flattened.rows}
-              blockCount={runner.blocks.length}
-              selectedStartRow={flattened.selectedStartRow}
-              selectedEndRow={flattened.selectedEndRow}
-              width={geom.rightWidth}
-              height={geom.logBoxHeight}
-              isFocused={focus === 'log'}
-              scrollMode={scrollMode}
-              lineScrollTop={lineScrollTop}
-              isRunning={isRunning}
-              manualScrollOffset={manualScrollOffset}
-              lockedCount={lockedIds.size}
-            />
+            {terminal.viewMode === 'terminal' ? (
+              <TerminalTabBar
+                tabs={terminal.tabs}
+                activeTabId={terminal.activeTabId}
+                viewMode={terminal.viewMode}
+                width={geom.rightWidth}
+                runningCount={terminal.runningCount}
+              />
+            ) : null}
+            {terminal.viewMode === 'terminal' ? (
+              <TerminalPanel
+                tab={terminal.activeTab}
+                width={geom.rightWidth}
+                height={Math.max(1, geom.logBoxHeight - geom.tabBarHeight)}
+                isFocused={focus === 'terminal'}
+                scrollOffset={terminal.activeTab?.scrollOffset ?? 0}
+              />
+            ) : (
+              <LogPanel
+                rows={flattened.rows}
+                blockCount={runner.blocks.length}
+                selectedStartRow={flattened.selectedStartRow}
+                selectedEndRow={flattened.selectedEndRow}
+                width={geom.rightWidth}
+                height={geom.logBoxHeight}
+                isFocused={focus === 'log'}
+                scrollMode={scrollMode}
+                lineScrollTop={lineScrollTop}
+                isRunning={isRunning}
+                manualScrollOffset={manualScrollOffset}
+                lockedCount={lockedIds.size}
+              />
+            )}
 
             {geom.inputTopGap > 0 ? <Box height={geom.inputTopGap} flexShrink={0} /> : null}
 
@@ -1379,21 +1498,40 @@ export function OxeApp({ context, onExit, dimensions, layoutMode }: OxeAppProps)
 
       {geom.logTopGap > 0 ? <Box height={geom.logTopGap} flexShrink={0} /> : null}
 
-      {/* Middle Row: full-width borderless left-lined Log { } */}
-      <LogPanel
-        rows={flattened.rows}
-        blockCount={runner.blocks.length}
-        selectedStartRow={flattened.selectedStartRow}
-        selectedEndRow={flattened.selectedEndRow}
-        width={geom.columns}
-        height={geom.logBoxHeight}
-        isFocused={focus === 'log'}
-        scrollMode={scrollMode}
-        lineScrollTop={lineScrollTop}
-        isRunning={isRunning}
-        manualScrollOffset={manualScrollOffset}
-        lockedCount={lockedIds.size}
-      />
+      {/* Separate Integrated Terminal output from structured Log Inspector */}
+      {terminal.viewMode === 'terminal' ? (
+        <TerminalTabBar
+          tabs={terminal.tabs}
+          activeTabId={terminal.activeTabId}
+          viewMode={terminal.viewMode}
+          width={geom.columns}
+          runningCount={terminal.runningCount}
+        />
+      ) : null}
+      {terminal.viewMode === 'terminal' ? (
+        <TerminalPanel
+          tab={terminal.activeTab}
+          width={geom.columns}
+          height={Math.max(1, geom.logBoxHeight - geom.tabBarHeight)}
+          isFocused={focus === 'terminal'}
+          scrollOffset={terminal.activeTab?.scrollOffset ?? 0}
+        />
+      ) : (
+        <LogPanel
+          rows={flattened.rows}
+          blockCount={runner.blocks.length}
+          selectedStartRow={flattened.selectedStartRow}
+          selectedEndRow={flattened.selectedEndRow}
+          width={geom.columns}
+          height={Math.max(1, geom.logBoxHeight - geom.tabBarHeight)}
+          isFocused={focus === 'log'}
+          scrollMode={scrollMode}
+          lineScrollTop={lineScrollTop}
+          isRunning={isRunning}
+          manualScrollOffset={manualScrollOffset}
+          lockedCount={lockedIds.size}
+        />
+      )}
 
       {geom.inputTopGap > 0 ? <Box height={geom.inputTopGap} flexShrink={0} /> : null}
 
